@@ -302,7 +302,7 @@ function killPlayer() {
   if (player.blowing) return;
   player.blowing = true; player.blowCnt = 12; player.blowDelay = 5; player.blowF = 0;
   playerOK = false; fireEnabled = false; fireDelay = 0x30;
-  SFX.ufoStop(); SFX.death(); ev("death", { lives, invaded });
+  SFX.death(); ev("death", { lives, invaded });
 }
 function wantLeft() { return demo ? demoCmd === 2 : autoplay ? ai.move < 0 : input.L; }
 function wantRight() { return demo ? demoCmd === 1 : autoplay ? ai.move > 0 : input.R; }
@@ -787,7 +787,10 @@ function toggleMute() { muted = !muted; audio(); if (master) master.gain.value =
 muteBtn.addEventListener("click", e => { e.stopPropagation(); toggleMute(); });
 muteBtn.textContent = muted ? "SOUND OFF" : "SOUND ON";
 ["pointerdown", "touchstart", "touchend", "click", "keydown"].forEach(t => addEventListener(t, () => audio(), { capture: true, passive: true }));
-document.addEventListener("visibilitychange", () => { if (!document.hidden && AC && AC.state !== "running") { try { AC.resume().catch(() => {}); } catch (_) {} } });
+document.addEventListener("visibilitychange", () => {
+  if (!AC) return;
+  try { if (document.hidden) AC.suspend().catch(() => {}); else if (AC.state !== "running") AC.resume().catch(() => {}); } catch (_) {}
+});
 addEventListener("pageshow", () => { if (AC && AC.state !== "running") { try { AC.resume().catch(() => {}); } catch (_) {} } });
 
 /* ---------- layout: fits portrait and landscape, redraws on rotation ---------- */
@@ -837,15 +840,17 @@ window.__si = {
   killAlien: i => { alive[i] = 0; countAliens(); },
   run: n => { for (let i = 0; i < n; i++) update(); render(); return frame; },
   pressStart: () => { startLatch = true; },
+  pause: v => { hookPaused = !!v; },
   canvas: off
 };
 
 /* ---------- loop ---------- */
 toAttract();
 fit();
-let last = performance.now(), acc = 0; const STEP = 1000 / HZ;
+let last = performance.now(), acc = 0, hookPaused = false; const STEP = 1000 / HZ;
 function loop(t) {
   acc += Math.min(250, t - last); last = t;
+  if (hookPaused) acc = 0;
   while (acc >= STEP) { update(); acc -= STEP; }
   render();
   requestAnimationFrame(loop);
